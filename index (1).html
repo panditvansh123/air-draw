@@ -1,0 +1,324 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0f;color:#fff;font-family:var(--font-sans,sans-serif);overflow:hidden}
+#app{display:flex;flex-direction:column;height:100vh;min-height:600px;background:#0a0a0f}
+#topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(255,255,255,0.04);border-bottom:0.5px solid rgba(255,255,255,0.1);flex-shrink:0}
+#logo{font-size:18px;font-weight:500;letter-spacing:-0.5px;color:#fff}
+#logo span{color:#a78bfa}
+#status-pill{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.06);padding:5px 12px;border-radius:20px;border:0.5px solid rgba(255,255,255,0.1)}
+#status-dot{width:8px;height:8px;border-radius:50%;background:#ef4444}
+#status-dot.active{background:#22c55e;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+#main{display:flex;flex:1;overflow:hidden}
+#sidebar{width:220px;flex-shrink:0;background:rgba(255,255,255,0.03);border-right:0.5px solid rgba(255,255,255,0.08);padding:16px;display:flex;flex-direction:column;gap:20px;overflow-y:auto}
+#canvas-area{flex:1;position:relative;overflow:hidden}
+#video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 0.3s;transform:scaleX(-1)}
+#video.visible{opacity:0.15}
+#drawCanvas{position:absolute;top:0;left:0;width:100%;height:100%}
+#cursorCanvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+#gesture-label{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.6);border:0.5px solid rgba(255,255,255,0.15);padding:6px 16px;border-radius:20px;font-size:13px;color:rgba(255,255,255,0.8);backdrop-filter:blur(4px);pointer-events:none;transition:opacity 0.3s}
+#cam-btn{position:absolute;bottom:16px;right:16px;padding:8px 16px;background:rgba(167,139,250,0.15);border:0.5px solid rgba(167,139,250,0.4);border-radius:8px;color:#a78bfa;font-size:13px;cursor:pointer;transition:all 0.2s}
+#cam-btn:hover{background:rgba(167,139,250,0.25)}
+#clear-btn{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 16px;background:rgba(239,68,68,0.12);border:0.5px solid rgba(239,68,68,0.3);border-radius:8px;color:#f87171;font-size:13px;cursor:pointer;transition:all 0.2s}
+#clear-btn:hover{background:rgba(239,68,68,0.22)}
+.sidebar-section{display:flex;flex-direction:column;gap:8px}
+.sidebar-label{font-size:11px;font-weight:500;letter-spacing:0.5px;color:rgba(255,255,255,0.4);text-transform:uppercase}
+.color-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.color-swatch{width:100%;aspect-ratio:1;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:all 0.15s}
+.color-swatch.active{border-color:#fff;transform:scale(1.15)}
+.slider-row{display:flex;align-items:center;gap:8px}
+.slider-row input[type=range]{flex:1;accent-color:#a78bfa}
+.slider-val{font-size:12px;color:rgba(255,255,255,0.5);min-width:28px;text-align:right}
+.gesture-cards{display:flex;flex-direction:column;gap:6px}
+.g-card{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.04);border:0.5px solid rgba(255,255,255,0.06)}
+.g-icon{font-size:18px;width:24px;text-align:center}
+.g-info{display:flex;flex-direction:column;gap:1px}
+.g-name{font-size:12px;font-weight:500;color:#fff}
+.g-desc{font-size:10px;color:rgba(255,255,255,0.4)}
+.g-card.active-gesture{background:rgba(167,139,250,0.12);border-color:rgba(167,139,250,0.3)}
+#mode-display{font-size:32px;text-align:center;padding:8px 0}
+#no-cam-overlay{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;pointer-events:none}
+#no-cam-overlay p{font-size:14px;color:rgba(255,255,255,0.3);text-align:center;max-width:260px;line-height:1.6}
+</style>
+
+<div id="app">
+  <div id="topbar">
+    <div id="logo">Air<span>Draw</span></div>
+    <div id="status-pill">
+      <div id="status-dot"></div>
+      <span id="status-text">Camera off</span>
+    </div>
+  </div>
+  <div id="main">
+    <div id="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">Mode</div>
+        <div id="mode-display">✊</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Colors</div>
+        <div class="color-grid" id="colorGrid"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Brush size</div>
+        <div class="slider-row">
+          <input type="range" id="sizeSlider" min="2" max="30" value="6">
+          <span class="slider-val" id="sizeVal">6px</span>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Opacity</div>
+        <div class="slider-row">
+          <input type="range" id="opacitySlider" min="10" max="100" value="100">
+          <span class="slider-val" id="opacityVal">100%</span>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Gestures</div>
+        <div class="gesture-cards">
+          <div class="g-card" id="g-draw"><div class="g-icon">☝️</div><div class="g-info"><div class="g-name">Draw</div><div class="g-desc">Index finger up</div></div></div>
+          <div class="g-card" id="g-erase"><div class="g-icon">✋</div><div class="g-info"><div class="g-name">Erase</div><div class="g-desc">Open palm</div></div></div>
+          <div class="g-card" id="g-move"><div class="g-icon">🤏</div><div class="g-info"><div class="g-name">Move</div><div class="g-desc">Pinch gesture</div></div></div>
+          <div class="g-card" id="g-idle"><div class="g-icon">✊</div><div class="g-info"><div class="g-name">Idle</div><div class="g-desc">Closed fist</div></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="canvas-area">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="drawCanvas"></canvas>
+      <canvas id="cursorCanvas"></canvas>
+      <div id="no-cam-overlay">
+        <div style="font-size:48px">🎨</div>
+        <p>Enable camera to draw with hand gestures — or just use your mouse to draw!</p>
+      </div>
+      <div id="gesture-label">Idle — make a gesture</div>
+      <button id="cam-btn">Enable Camera</button>
+      <button id="clear-btn">Clear Canvas</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+<script>
+const COLORS = ['#a78bfa','#60a5fa','#34d399','#fbbf24','#f87171','#f472b6','#fff','#1e1b2e','#e11d48','#0ea5e9'];
+let currentColor = COLORS[0];
+let brushSize = 6;
+let brushOpacity = 1;
+let drawing = false;
+let lastX = null, lastY = null;
+let mode = 'idle';
+let cameraOn = false;
+let mpHands = null, mpCamera = null;
+
+const colorGrid = document.getElementById('colorGrid');
+const sizeSlider = document.getElementById('sizeSlider');
+const sizeVal = document.getElementById('sizeVal');
+const opacitySlider = document.getElementById('opacitySlider');
+const opacityVal = document.getElementById('opacityVal');
+const video = document.getElementById('video');
+const drawCanvas = document.getElementById('drawCanvas');
+const cursorCanvas = document.getElementById('cursorCanvas');
+const dctx = drawCanvas.getContext('2d');
+const cctx = cursorCanvas.getContext('2d');
+const camBtn = document.getElementById('cam-btn');
+const clearBtn = document.getElementById('clear-btn');
+const gesLabel = document.getElementById('gesture-label');
+const statusDot = document.getElementById('status-dot');
+const statusText = document.getElementById('status-text');
+const modeDisplay = document.getElementById('mode-display');
+const overlay = document.getElementById('no-cam-overlay');
+
+function resizeCanvases(){
+  const area = document.getElementById('canvas-area');
+  const w = area.clientWidth, h = area.clientHeight;
+  [drawCanvas, cursorCanvas].forEach(c=>{c.width=w;c.height=h});
+}
+resizeCanvases();
+window.addEventListener('resize', resizeCanvases);
+
+COLORS.forEach(c=>{
+  const s = document.createElement('div');
+  s.className='color-swatch'+(c===currentColor?' active':'');
+  s.style.background = c;
+  s.style.border = c==='#fff'?'2px solid rgba(255,255,255,0.2)':'';
+  s.onclick=()=>{
+    currentColor=c;
+    document.querySelectorAll('.color-swatch').forEach(el=>el.classList.remove('active'));
+    s.classList.add('active');
+  };
+  colorGrid.appendChild(s);
+});
+
+sizeSlider.oninput=()=>{brushSize=+sizeSlider.value;sizeVal.textContent=brushSize+'px'};
+opacitySlider.oninput=()=>{brushOpacity=+opacitySlider.value/100;opacityVal.textContent=opacitySlider.value+'%'};
+
+function drawLine(x1,y1,x2,y2){
+  dctx.globalAlpha=brushOpacity;
+  dctx.strokeStyle=currentColor;
+  dctx.lineWidth=brushSize;
+  dctx.lineCap='round';
+  dctx.lineJoin='round';
+  dctx.beginPath();
+  dctx.moveTo(x1,y1);
+  dctx.lineTo(x2,y2);
+  dctx.stroke();
+}
+
+function erase(x,y){
+  dctx.globalCompositeOperation='destination-out';
+  dctx.globalAlpha=1;
+  dctx.beginPath();
+  dctx.arc(x,y,brushSize*3,0,Math.PI*2);
+  dctx.fill();
+  dctx.globalCompositeOperation='source-over';
+}
+
+function drawCursor(x,y,m){
+  cctx.clearRect(0,0,cursorCanvas.width,cursorCanvas.height);
+  cctx.beginPath();
+  if(m==='draw'){
+    cctx.arc(x,y,brushSize/2+2,0,Math.PI*2);
+    cctx.strokeStyle=currentColor;
+    cctx.lineWidth=2;
+    cctx.stroke();
+  } else if(m==='erase'){
+    cctx.arc(x,y,brushSize*3,0,Math.PI*2);
+    cctx.strokeStyle='rgba(255,255,255,0.5)';
+    cctx.lineWidth=1.5;
+    cctx.stroke();
+  } else {
+    cctx.arc(x,y,8,0,Math.PI*2);
+    cctx.strokeStyle='rgba(255,255,255,0.4)';
+    cctx.lineWidth=1.5;
+    cctx.stroke();
+  }
+}
+
+function setMode(m){
+  mode=m;
+  const icons={draw:'☝️',erase:'✋',move:'🤏',idle:'✊'};
+  const labels={draw:'Drawing mode',erase:'Eraser mode',move:'Move mode',idle:'Idle — make a gesture'};
+  modeDisplay.textContent=icons[m]||'✊';
+  gesLabel.textContent=labels[m]||'Idle';
+  ['draw','erase','move','idle'].forEach(g=>{
+    document.getElementById('g-'+g).classList.toggle('active-gesture',g===m);
+  });
+}
+
+clearBtn.onclick=()=>{dctx.clearRect(0,0,drawCanvas.width,drawCanvas.height)};
+
+camBtn.onclick=async()=>{
+  if(cameraOn){
+    if(mpCamera){mpCamera.stop();mpCamera=null}
+    if(video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null}
+    video.classList.remove('visible');
+    statusDot.classList.remove('active');
+    statusText.textContent='Camera off';
+    camBtn.textContent='Enable Camera';
+    overlay.style.display='flex';
+    cameraOn=false;
+    return;
+  }
+  try{
+    statusText.textContent='Requesting camera...';
+    const stream = await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720,facingMode:'user'}});
+    video.srcObject=stream;
+    video.classList.add('visible');
+    overlay.style.display='none';
+    statusDot.classList.add('active');
+    statusText.textContent='Camera on';
+    camBtn.textContent='Disable Camera';
+    cameraOn=true;
+    initHandTracking();
+  }catch(e){
+    statusText.textContent='Camera denied';
+    alert('Camera access denied. You can still draw with your mouse!');
+  }
+};
+
+function initHandTracking(){
+  if(typeof Hands==='undefined'){statusText.textContent='Hand tracking unavailable';return}
+  mpHands = new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+  mpHands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.7,minTrackingConfidence:0.5});
+  mpHands.onResults(onHandResults);
+  mpCamera = new Camera(video,{onFrame:async()=>{await mpHands.send({image:video})},width:1280,height:720});
+  mpCamera.start();
+}
+
+function detectGesture(lm){
+  const tip=(i)=>lm[i];
+  const indexUp = tip(8).y < tip(6).y;
+  const middleUp = tip(12).y < tip(10).y;
+  const ringUp = tip(16).y < tip(14).y;
+  const pinkyUp = tip(20).y < tip(18).y;
+  const thumbOut = Math.abs(tip(4).x - tip(2).x) > 0.05;
+  const pinchDist = Math.hypot(tip(8).x-tip(4).x, tip(8).y-tip(4).y);
+  if(pinchDist < 0.06) return 'move';
+  if(indexUp && middleUp && ringUp && pinkyUp) return 'erase';
+  if(indexUp && !middleUp && !ringUp && !pinkyUp) return 'draw';
+  return 'idle';
+}
+
+function onHandResults(results){
+  if(!results.multiHandLandmarks||results.multiHandLandmarks.length===0){
+    setMode('idle');
+    cctx.clearRect(0,0,cursorCanvas.width,cursorCanvas.height);
+    lastX=null;lastY=null;
+    return;
+  }
+  const lm = results.multiHandLandmarks[0];
+  const g = detectGesture(lm);
+  setMode(g);
+  const tip = lm[8];
+  const cx = (1-tip.x)*drawCanvas.width;
+  const cy = tip.y*drawCanvas.height;
+  drawCursor(cx,cy,g);
+  if(g==='draw'){
+    if(lastX!==null) drawLine(lastX,lastY,cx,cy);
+    lastX=cx;lastY=cy;
+  } else if(g==='erase'){
+    erase(cx,cy);
+    lastX=null;lastY=null;
+  } else {
+    lastX=null;lastY=null;
+  }
+}
+
+cursorCanvas.addEventListener('mousedown',e=>{
+  if(cameraOn) return;
+  drawing=true;
+  const r=cursorCanvas.getBoundingClientRect();
+  lastX=e.clientX-r.left;lastY=e.clientY-r.top;
+  setMode('draw');
+});
+cursorCanvas.addEventListener('mousemove',e=>{
+  if(cameraOn) return;
+  const r=cursorCanvas.getBoundingClientRect();
+  const x=e.clientX-r.left, y=e.clientY-r.top;
+  drawCursor(x,y,'draw');
+  if(!drawing) return;
+  drawLine(lastX,lastY,x,y);
+  lastX=x;lastY=y;
+});
+cursorCanvas.addEventListener('mouseup',()=>{drawing=false;lastX=null;lastY=null;setMode('idle')});
+cursorCanvas.addEventListener('mouseleave',()=>{drawing=false;lastX=null;lastY=null;cctx.clearRect(0,0,cursorCanvas.width,cursorCanvas.height);setMode('idle')});
+cursorCanvas.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(cameraOn) return;
+  drawing=true;
+  const r=cursorCanvas.getBoundingClientRect();
+  lastX=e.touches[0].clientX-r.left;lastY=e.touches[0].clientY-r.top;
+  setMode('draw');
+},{passive:false});
+cursorCanvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(cameraOn||!drawing) return;
+  const r=cursorCanvas.getBoundingClientRect();
+  const x=e.touches[0].clientX-r.left,y=e.touches[0].clientY-r.top;
+  drawLine(lastX,lastY,x,y);lastX=x;lastY=y;
+},{passive:false});
+cursorCanvas.addEventListener('touchend',()=>{drawing=false;lastX=null;lastY=null;setMode('idle')});
+</script>
